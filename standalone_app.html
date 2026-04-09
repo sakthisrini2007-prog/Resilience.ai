@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Supply Chain Predictor</title>
+    
+    <!-- React Flow CSS -->
+    <link rel="stylesheet" href="https://esm.sh/reactflow@11.10.1/dist/style.css">
+    
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;800&display=swap" rel="stylesheet">
+    
+    <!-- Babel for in-browser JSX compilation -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+    <style>
+        :root {
+            --bg-color: #0b0f19;
+            --panel-bg: rgba(22, 30, 46, 0.7);
+            --panel-border: rgba(255, 255, 255, 0.1);
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+            --accent: #3b82f6;
+            --accent-glow: rgba(59, 130, 246, 0.5);
+            --status-normal: #10b981;
+            --status-normal-glow: rgba(16, 185, 129, 0.4);
+            --status-warning: #f59e0b;
+            --status-warning-glow: rgba(245, 158, 11, 0.4);
+            --status-critical: #ef4444;
+            --status-critical-glow: rgba(239, 68, 68, 0.4);
+        }
+        body { margin: 0; padding: 0; background-color: var(--bg-color); color: var(--text-main); font-family: 'Inter', sans-serif; overflow: hidden; }
+        #root { width: 100vw; height: 100vh; display: flex; }
+        .dashboard-layout { display: flex; width: 100%; height: 100%; }
+        
+        .sidebar { width: 350px; background: var(--panel-bg); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); border-right: 1px solid var(--panel-border); display: flex; flex-direction: column; padding: 24px; z-index: 10; box-shadow: 4px 0 24px rgba(0, 0, 0, 0.5); }
+        .sidebar-header { margin-bottom: 32px; }
+        .sidebar-header h1 { font-size: 1.5rem; font-weight: 800; margin: 0 0 8px 0; background: linear-gradient(90deg, #fff, #94a3b8); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+        .sidebar-header p { font-size: 0.85rem; color: var(--text-muted); margin: 0; }
+        
+        .metric-card { background: rgba(0, 0, 0, 0.2); border: 1px solid var(--panel-border); border-radius: 12px; padding: 16px; margin-bottom: 24px; transition: all 0.3s ease; }
+        .metric-card:hover { border-color: rgba(255, 255, 255, 0.2); box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2); }
+        .metric-title { font-size: 0.85rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 8px; }
+        .metric-value { font-size: 2.5rem; font-weight: 800; color: var(--status-critical); text-shadow: 0 0 20px var(--status-critical-glow); }
+        
+        .slider-container { margin-top: auto; margin-bottom: 24px; }
+        .slider-label { display: flex; justify-content: space-between; margin-bottom: 12px; font-weight: 600; }
+        input[type=range] { -webkit-appearance: none; width: 100%; background: transparent; }
+        input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; height: 20px; width: 20px; border-radius: 50%; background: var(--text-main); cursor: pointer; margin-top: -8px; box-shadow: 0 0 10px rgba(255, 255, 255, 0.5); }
+        input[type=range]::-webkit-slider-runnable-track { width: 100%; height: 4px; cursor: pointer; background: rgba(255, 255, 255, 0.2); border-radius: 2px; }
+        
+        .btn-primary { background: linear-gradient(135deg, #2563eb, #1d4ed8); color: white; border: none; padding: 12px 20px; border-radius: 8px; font-weight: 600; font-family: 'Inter', sans-serif; cursor: pointer; transition: all 0.2s ease; width: 100%; box-shadow: 0 4px 12px var(--accent-glow); }
+        .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 6px 16px var(--accent-glow); }
+        .btn-primary:disabled { background: #334155; color: #94a3b8; cursor: not-allowed; box-shadow: none; }
+        
+        .react-flow__pane { background-color: var(--bg-color); background-image: radial-gradient(rgba(255, 255, 255, 0.05) 1px, transparent 1px); background-size: 30px 30px; }
+        .custom-node { padding: 16px; border-radius: 12px; background: var(--panel-bg); border: 1px solid var(--panel-border); backdrop-filter: blur(8px); min-width: 160px; transition: all 0.3s ease; position: relative; }
+        .custom-node::before { content: ''; position: absolute; top: -1px; left: -1px; right: -1px; bottom: -1px; border-radius: 13px; z-index: -1; transition: all 0.3s ease; }
+        .node-status-normal::before { background: var(--status-normal); box-shadow: 0 0 20px var(--status-normal-glow); }
+        .node-status-warning::before { background: var(--status-warning); box-shadow: 0 0 20px var(--status-warning-glow); }
+        .node-status-critical::before { background: var(--status-critical); box-shadow: 0 0 20px var(--status-critical-glow); }
+        
+        .node-header { font-size: 0.9rem; font-weight: 600; margin-bottom: 4px; }
+        .node-type { font-size: 0.7rem; color: var(--text-muted); text-transform: uppercase; margin-bottom: 12px; }
+        .node-stats { display: flex; flex-direction: column; gap: 4px; font-size: 0.8rem; }
+        .stat-row { display: flex; justify-content: space-between; }
+        .stat-label { color: var(--text-muted); }
+        
+        .react-flow__edge-path { stroke: rgba(255, 255, 255, 0.2); stroke-width: 2; }
+        .react-flow__edge.animated .react-flow__edge-path { stroke-dasharray: 5; animation: flow 1s linear infinite; }
+        @keyframes flow { from { stroke-dashoffset: 20; } }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel" data-type="module">
+        import React, { useState, useEffect, useCallback, memo } from 'https://esm.sh/react@18.2.0';
+        import { createRoot } from 'https://esm.sh/react-dom@18.2.0/client';
+        import ReactFlow, { Background, Controls, Handle, Position, useNodesState, useEdgesState } from 'https://esm.sh/reactflow@11.10.1?deps=react@18.2.0,react-dom@18.2.0';
+        import { Activity, AlertTriangle, Globe } from 'https://esm.sh/lucide-react@0.344.0?deps=react@18.2.0';
+
+        // --- SIMULATION LOGIC (Migrated from Python) ---
+        const buildInitialGraph = () => {
+            return {
+                nodes: {
+                    "N1_Port_West": { label: "West Coast Port", type: "Port", capacity: 100, inventory_buffer: 5, value: 1000 },
+                    "N2_Port_East": { label: "East Coast Port", type: "Port", capacity: 100, inventory_buffer: 5, value: 800 },
+                    "N3_Semi_Fab": { label: "Semiconductor Fab", type: "Factory", capacity: 100, inventory_buffer: 10, value: 5000 },
+                    "N4_Auto_Parts": { label: "Auto Parts Mfg", type: "Factory", capacity: 100, inventory_buffer: 7, value: 2500 },
+                    "N5_Assembly": { label: "Final Assembly", type: "Assembly", capacity: 100, inventory_buffer: 3, value: 10000 },
+                    "N6_Dist_Center": { label: "National DC", type: "Distribution", capacity: 100, inventory_buffer: 14, value: 3000 }
+                },
+                edges: [
+                    { u: "N1_Port_West", v: "N3_Semi_Fab", reliance: 0.8 },
+                    { u: "N2_Port_East", v: "N3_Semi_Fab", reliance: 0.2 },
+                    { u: "N1_Port_West", v: "N4_Auto_Parts", reliance: 0.5 },
+                    { u: "N3_Semi_Fab", v: "N5_Assembly", reliance: 1.0 },
+                    { u: "N4_Auto_Parts", v: "N5_Assembly", reliance: 1.0 },
+                    { u: "N5_Assembly", v: "N6_Dist_Center", reliance: 1.0 }
+                ]
+            };
+        };
+
+        const simulateShock = (baseGraph, shockedNodeId, days = 30) => {
+            let nodes = JSON.parse(JSON.stringify(baseGraph.nodes));
+            let edges = baseGraph.edges;
+            
+            if (nodes[shockedNodeId]) { nodes[shockedNodeId].capacity = 0; }
+            
+            let history = [];
+            let order = ["N1_Port_West", "N2_Port_East", "N3_Semi_Fab", "N4_Auto_Parts", "N5_Assembly", "N6_Dist_Center"];
+            
+            for (let day = 1; day <= days; day++) {
+                let snapshotNodes = {};
+                let totalGdpLoss = 0;
+                
+                for (let node of order) {
+                    let cap = nodes[node].capacity;
+                    let val = nodes[node].value;
+                    
+                    if (cap < 100) { totalGdpLoss += val * ((100 - cap) / 100.0); }
+                    
+                    let upstreamCapacity = 100;
+                    let incoming = edges.filter(e => e.v === node);
+                    
+                    for (let edge of incoming) {
+                        let predCap = nodes[edge.u].capacity;
+                        if (predCap < 100) {
+                            let effectiveSupply = predCap * edge.reliance + 100 * (1 - edge.reliance);
+                            if (effectiveSupply < upstreamCapacity) upstreamCapacity = effectiveSupply;
+                        }
+                    }
+                    
+                    if (upstreamCapacity < 100) {
+                        if (nodes[node].inventory_buffer > 0) nodes[node].inventory_buffer -= 1;
+                        else nodes[node].capacity = upstreamCapacity;
+                    }
+                    
+                    snapshotNodes[node] = {
+                        capacity: nodes[node].capacity,
+                        inventory_buffer: nodes[node].inventory_buffer,
+                        is_shocked: node === shockedNodeId
+                    };
+                }
+                
+                history.push({ day, nodes: snapshotNodes, daily_gdp_loss: totalGdpLoss });
+            }
+            return history;
+        };
+
+        // --- COMPONENTS ---
+        const CustomNode = memo(({ data }) => {
+            let statusClass = 'node-status-normal';
+            if (data.capacity === 0) statusClass = 'node-status-critical';
+            else if (data.capacity < 100 || (data.inventory_buffer < 5 && data.inventory_buffer > 0)) statusClass = 'node-status-warning';
+
+            return (
+                <div className={`custom-node ${statusClass}`}>
+                    <Handle type="target" position={Position.Left} style={{ background: '#555' }} />
+                    <div className="node-header">{data.label}</div>
+                    <div className="node-type">{data.node_type}</div>
+                    <div className="node-stats">
+                        <div className="stat-row"><span className="stat-label">Capacity</span><span style={{ fontWeight: 600 }}>{Math.round(data.capacity)}%</span></div>
+                        <div className="stat-row"><span className="stat-label">Buffer</span><span style={{ fontWeight: 600 }}>{Math.round(data.inventory_buffer)}d</span></div>
+                        <div className="stat-row"><span className="stat-label">Value/Day</span><span style={{ fontWeight: 600 }}>${data.value}</span></div>
+                    </div>
+                    <Handle type="source" position={Position.Right} style={{ background: '#555' }} />
+                </div>
+            );
+        });
+
+        const nodeTypes = { customNode: CustomNode };
+
+        function App() {
+            const [nodes, setNodes, onNodesChange] = useNodesState([]);
+            const [edges, setEdges, onEdgesChange] = useEdgesState([]);
+            const [simulationHistory, setSimulationHistory] = useState([]);
+            const [currentDay, setCurrentDay] = useState(0);
+            const [isPlaying, setIsPlaying] = useState(false);
+            const [selectedNode, setSelectedNode] = useState(null);
+
+            // Init Map from built-in simulation
+            useEffect(() => {
+                const graph = buildInitialGraph();
+                const posArr = [
+                    { id: "N1_Port_West", x: 100, y: 100 },
+                    { id: "N2_Port_East", x: 100, y: 300 },
+                    { id: "N3_Semi_Fab", x: 400, y: 150 },
+                    { id: "N4_Auto_Parts", x: 400, y: 350 },
+                    { id: "N5_Assembly", x: 700, y: 250 },
+                    { id: "N6_Dist_Center", x: 1000, y: 250 }
+                ];
+                
+                const initNodes = Object.keys(graph.nodes).map(key => {
+                    const mappedPos = posArr.find(p => p.id === key);
+                    return {
+                        id: key,
+                        type: "customNode",
+                        position: { x: mappedPos ? mappedPos.x : 0, y: mappedPos ? mappedPos.y : 0 },
+                        data: { ...graph.nodes[key] }
+                    };
+                });
+                
+                const initEdges = graph.edges.map(e => ({
+                    id: `e-${e.u}-${e.v}`, source: e.u, target: e.v, animated: true 
+                }));
+
+                setNodes(initNodes);
+                setEdges(initEdges);
+            }, []);
+
+            const triggerSimulation = () => {
+                if (!selectedNode) return;
+                const graph = buildInitialGraph();
+                const history = simulateShock(graph, selectedNode, 30);
+                setSimulationHistory(history);
+                setCurrentDay(0);
+                setIsPlaying(true);
+            };
+
+            useEffect(() => {
+                let interval;
+                if (isPlaying && simulationHistory.length > 0) {
+                    interval = setInterval(() => {
+                        setCurrentDay(prev => {
+                            const nextDay = prev + 1;
+                            if (nextDay >= simulationHistory.length) { setIsPlaying(false); return prev; }
+                            return nextDay;
+                        });
+                    }, 500);
+                }
+                return () => clearInterval(interval);
+            }, [isPlaying, simulationHistory]);
+
+            useEffect(() => {
+                if (simulationHistory.length > 0 && currentDay >= 0) {
+                    const dayData = simulationHistory[currentDay];
+                    setNodes(nds => nds.map(node => {
+                        if (dayData.nodes[node.id]) {
+                            return { ...node, data: { ...node.data, capacity: dayData.nodes[node.id].capacity, inventory_buffer: dayData.nodes[node.id].inventory_buffer }};
+                        }
+                        return node;
+                    }));
+                }
+            }, [currentDay, simulationHistory, setNodes]);
+
+            const currentLoss = simulationHistory[currentDay]?.daily_gdp_loss || 0;
+
+            return (
+                <div className="dashboard-layout">
+                    <div className="sidebar">
+                        <div className="sidebar-header">
+                            <h1>Resilience.ai</h1>
+                            <p>Supply Chain Shock Simulation</p>
+                        </div>
+                        <div className="metric-card">
+                            <div className="metric-title"><Activity size={14} style={{ display: 'inline', marginRight: '6px' }} /> Economic Impact (Day {currentDay + 1})</div>
+                            <div className="metric-value">${currentLoss > 0 ? (currentLoss / 1000).toFixed(2) + 'B' : '0.00'}</div>
+                            <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '4px' }}>Daily Value Lost</p>
+                        </div>
+                        <div className="metric-card">
+                            <div className="metric-title"><AlertTriangle size={14} style={{ display: 'inline', marginRight: '6px' }} /> Selected Target</div>
+                            <p style={{ fontWeight: 600, marginTop: '8px', color: selectedNode ? 'white' : 'var(--text-muted)' }}>{selectedNode ? selectedNode : 'None selected'}</p>
+                        </div>
+                        <button className="btn-primary" disabled={!selectedNode || isPlaying} onClick={triggerSimulation}>
+                            {isPlaying ? "Simulating..." : "Simulate Disruption"}
+                        </button>
+                        <div className="slider-container">
+                            <div className="slider-label"><span>Day {currentDay + 1} / 30</span></div>
+                            <input type="range" min="0" max={Math.max(0, simulationHistory.length - 1)} value={currentDay} onChange={(e) => { setCurrentDay(parseInt(e.target.value)); setIsPlaying(false); }} disabled={simulationHistory.length === 0} />
+                        </div>
+                    </div>
+                    <div style={{ flexGrow: 1, position: 'relative' }}>
+                        <ReactFlow nodes={nodes} edges={edges} onNodesChange={onNodesChange} onEdgesChange={onEdgesChange} onNodeClick={(e, node) => setSelectedNode(node.id)} nodeTypes={nodeTypes} fitView attributionPosition="bottom-right">
+                            <Background color="#fff" gap={16} size={1} />
+                            <Controls style={{ background: 'var(--panel-bg)', borderColor: 'var(--panel-border)' }} />
+                        </ReactFlow>
+                        {!selectedNode && (
+                            <div style={{ position: 'absolute', bottom: '20px', left: '50%', transform: 'translateX(-50%)', background: 'rgba(0,0,0,0.6)', padding: '12px 24px', borderRadius: '24px', backdropFilter: 'blur(8px)', border: '1px solid rgba(255,255,255,0.1)', pointerEvents: 'none' }}>
+                                <Globe size={16} style={{ display: 'inline', marginRight: '8px', verticalAlign: '-3px' }} /> Select a critical node to simulate failure
+                            </div>
+                        )}
+                    </div>
+                </div>
+            );
+        }
+
+        const root = createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
